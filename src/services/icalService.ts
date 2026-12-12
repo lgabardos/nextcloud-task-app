@@ -130,6 +130,16 @@ export function setCompleted(ical: string, completed: boolean): string {
   return updated;
 }
 
+/**
+ * Remplace le SUMMARY (titre) d'un iCal existant.
+ * Renvoie l'iCal modifié (remplace SUMMARY et met à jour LAST-MODIFIED).
+ */
+export function setSummary(ical: string, summary: string): string {
+  return ical
+    .replace(/^SUMMARY:.*$/m, `SUMMARY:${summary}`)
+    .replace(/^LAST-MODIFIED:.*$/m, `LAST-MODIFIED:${iCalNow()}`);
+}
+
 /** Horodatage au format iCal : YYYYMMDDTHHMMSSZ */
 export function iCalNow(): string {
   return new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';

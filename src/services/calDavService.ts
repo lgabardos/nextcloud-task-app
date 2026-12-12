@@ -7,7 +7,7 @@
 import { NextcloudCredentials } from './authService';
 import { Task, TaskList } from './taskTypes';
 import { splitResponses, extractXmlValue } from './xmlUtils';
-import { parseVTodo, buildVTodo, setCompleted } from './icalService';
+import { parseVTodo, buildVTodo, setCompleted, setSummary } from './icalService';
 
 export { getPriorityInfo, formatDueDate } from './icalService';
 export type { Task, TaskList } from './taskTypes';
@@ -201,6 +201,40 @@ export async function updateTaskStatus(
 
   if (!putResponse.ok && putResponse.status !== 201 && putResponse.status !== 204) {
     throw new Error(`Erreur mise à jour: ${putResponse.status}`);
+  }
+}
+
+/**
+ * Rename a task (update its SUMMARY)
+ */
+export async function renameTask(
+  creds: NextcloudCredentials,
+  task: Task,
+  summary: string
+): Promise<void> {
+  const getResponse = await fetch(task.url, {
+    method: 'GET',
+    headers: {
+      Authorization: getBasicAuth(creds),
+    },
+  });
+
+  if (!getResponse.ok) throw new Error(`Erreur récupération: ${getResponse.status}`);
+
+  const ical = await getResponse.text();
+  const updated = setSummary(ical, summary);
+
+  const putResponse = await fetch(task.url, {
+    method: 'PUT',
+    headers: {
+      Authorization: getBasicAuth(creds),
+      'Content-Type': 'text/calendar; charset=utf-8',
+    },
+    body: updated,
+  });
+
+  if (!putResponse.ok && putResponse.status !== 201 && putResponse.status !== 204) {
+    throw new Error(`Erreur renommage: ${putResponse.status}`);
   }
 }
 

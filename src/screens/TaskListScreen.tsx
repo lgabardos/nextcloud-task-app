@@ -289,6 +289,11 @@ export default function TaskListScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar style="light" />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.keyboardAvoid}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+      >
 
       {/* Header */}
       <View style={styles.header}>
@@ -352,6 +357,7 @@ export default function TaskListScreen() {
 
       {/* Tasks */}
       <FlatList
+        style={{ flex: 1 }}
         data={filteredTasks}
         keyExtractor={(item) => item.url}
         renderItem={renderTask}
@@ -381,52 +387,51 @@ export default function TaskListScreen() {
             </View>
           ) : null
         }
-        ListFooterComponent={
-          <View style={styles.quickAddRow}>
-            {/* Checkbox fantôme pour l'alignement visuel */}
-            <View style={styles.quickAddCheckbox} />
-
-            <TextInput
-              ref={quickInputRef}
-              style={styles.quickAddInput}
-              value={quickSummary}
-              onChangeText={setQuickSummary}
-              placeholder="Ajouter une entrée…"
-              placeholderTextColor={Colors.textMuted}
-              selectionColor={listColor}
-              returnKeyType="done"
-              blurOnSubmit={false}
-              editable={!quickAdding}
-              onSubmitEditing={handleQuickAdd}
-            />
-
-            {/* Indicateur de chargement ou bouton options avancées */}
-            {quickAdding ? (
-              <View style={styles.quickAddSpinner}>
-                <Text style={[styles.quickAddSpinnerText, { color: listColor }]}>…</Text>
-              </View>
-            ) : quickSummary.trim().length > 0 ? (
-              // Bouton "⏎" visible quand du texte est saisi
-              <TouchableOpacity
-                style={[styles.quickAddSubmit, { backgroundColor: listColor }]}
-                onPress={handleQuickAdd}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Text style={styles.quickAddSubmitText}>↵</Text>
-              </TouchableOpacity>
-            ) : (
-              // Bouton "…" pour ouvrir le modal avancé
-              <TouchableOpacity
-                style={styles.quickAddAdvanced}
-                onPress={() => setShowAddModal(true)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Text style={styles.quickAddAdvancedText}>···</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        }
       />
+      <View style={styles.quickAddRow}>
+        {/* Checkbox fantôme pour l'alignement visuel */}
+        <View style={styles.quickAddCheckbox} />
+
+        <TextInput
+          ref={quickInputRef}
+          style={styles.quickAddInput}
+          value={quickSummary}
+          onChangeText={setQuickSummary}
+          placeholder="Ajouter une entrée…"
+          placeholderTextColor={Colors.textMuted}
+          selectionColor={listColor}
+          returnKeyType="done"
+          blurOnSubmit={false}
+          editable={!quickAdding}
+          onSubmitEditing={handleQuickAdd}
+        />
+
+        {/* Indicateur de chargement ou bouton options avancées */}
+        {quickAdding ? (
+          <View style={styles.quickAddSpinner}>
+            <Text style={[styles.quickAddSpinnerText, { color: listColor }]}>…</Text>
+          </View>
+        ) : quickSummary.trim().length > 0 ? (
+          // Bouton "⏎" visible quand du texte est saisi
+          <TouchableOpacity
+            style={[styles.quickAddSubmit, { backgroundColor: listColor }]}
+            onPress={handleQuickAdd}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Text style={styles.quickAddSubmitText}>↵</Text>
+          </TouchableOpacity>
+        ) : (
+          // Bouton "…" pour ouvrir le modal avancé
+          <TouchableOpacity
+            style={styles.quickAddAdvanced}
+            onPress={() => setShowAddModal(true)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Text style={styles.quickAddAdvancedText}>···</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+      </KeyboardAvoidingView>
 
       {/* Add task modal */}
       <Modal
@@ -523,6 +528,7 @@ function parseDueDate(dateStr: string): Date {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.bg },
+  keyboardAvoid: { flex: 1 },
 
   header: {
     flexDirection: 'row',
@@ -580,7 +586,7 @@ const styles = StyleSheet.create({
   tabActive: { backgroundColor: 'transparent' },
   tabText: { color: Colors.textSecondary, fontSize: 12, fontWeight: '700' },
 
-  flatList: { paddingHorizontal: Spacing.lg, paddingBottom: 100, gap: Spacing.sm },
+  flatList: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.sm, gap: Spacing.sm },
 
   taskCard: {
     flexDirection: 'row',
@@ -643,7 +649,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.sm,
-    marginBottom: 80,
+    marginBottom: Spacing.xs,
   },
   quickAddCheckbox: {
     width: 24,
