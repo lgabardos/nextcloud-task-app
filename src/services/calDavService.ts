@@ -1,29 +1,16 @@
+/**
+ * Service CalDAV : communication réseau avec le serveur Nextcloud.
+ * La logique iCal/iCalendrier vit dans icalService.ts, les parsers XML dans xmlUtils.ts.
+ * Ce module réexporte aussi les types et helpers purs (calDavService reste l'API publique).
+ */
+
 import { NextcloudCredentials } from './authService';
+import { Task, TaskList } from './taskTypes';
+import { splitResponses, extractXmlValue } from './xmlUtils';
+import { parseVTodo, buildVTodo, setCompleted } from './icalService';
 
-export interface TaskList {
-  id: string;
-  url: string;
-  displayName: string;
-  color?: string;
-  description?: string;
-  taskCount?: number;
-}
-
-export interface Task {
-  id: string;
-  url: string;
-  uid: string;
-  summary: string;
-  description?: string;
-  status: 'NEEDS-ACTION' | 'IN-PROCESS' | 'COMPLETED' | 'CANCELLED';
-  priority?: number; // 1-9, 1=highest
-  percentComplete?: number;
-  due?: string;
-  created?: string;
-  lastModified?: string;
-  categories?: string[];
-  calendarUrl: string;
-}
+export { getPriorityInfo, formatDueDate } from './icalService';
+export type { Task, TaskList } from './taskTypes';
 
 function getBasicAuth(creds: NextcloudCredentials): string {
   return 'Basic ' + btoa(`${creds.loginName}:${creds.appPassword}`);
@@ -31,38 +18,6 @@ function getBasicAuth(creds: NextcloudCredentials): string {
 
 function getCalDavBase(creds: NextcloudCredentials): string {
   return `${creds.serverUrl}/remote.php/dav`;
-}
-
-/**
- * Parse XML response (simple regex-based parser, no deps needed)
- */
-function extractXmlValue(xml: string, tag: string): string | undefined {
-  const regex = new RegExp(`<(?:[^:]+:)?${tag}[^>]*>([\\s\\S]*?)<\\/(?:[^:]+:)?${tag}>`, 'i');
-  const match = xml.match(regex);
-  return match ? match[1].trim() : undefined;
-}
-
-function extractAllXmlValues(xml: string, tag: string): string[] {
-  const regex = new RegExp(`<(?:[^:]+:)?${tag}[^>]*>([\\s\\S]*?)<\\/(?:[^:]+:)?${tag}>`, 'gi');
-  const results: string[] = [];
-  let match;
-  while ((match = regex.exec(xml)) !== null) {
-    results.push(match[1].trim());
-  }
-  return results;
-}
-
-/**
- * Split a PROPFIND response into individual <response> blocks
- */
-function splitResponses(xml: string): string[] {
-  const responses: string[] = [];
-  const regex = /<(?:d:|D:)?response[\s>][\s\S]*?<\/(?:d:|D:)?response>/gi;
-  let match;
-  while ((match = regex.exec(xml)) !== null) {
-    responses.push(match[0]);
-  }
-  return responses;
 }
 
 /**
@@ -185,61 +140,6 @@ export async function fetchTasks(
 }
 
 /**
- * Parse iCalendar VTODO component into a Task object
- */
-function parseVTodo(ical: string, url: string, calendarUrl: string): Task | null {
-  // Extract VTODO block
-  const todoMatch = ical.match(/BEGIN:VTODO([\s\S]*?)END:VTODO/i);
-  if (!todoMatch) return null;
-  const todo = todoMatch[1];
-
-  const getField = (name: string): string | undefined => {
-    // Handle folded lines (lines starting with space/tab are continuations)
-    const unfolded = todo.replace(/\r?\n[ \t]/g, '');
-    const regex = new RegExp(`^${name}(?:;[^:]*)?:(.*)$`, 'mi');
-    const match = unfolded.match(regex);
-    return match ? match[1].trim() : undefined;
-  };
-
-  const uid = getField('UID');
-  const summary = getField('SUMMARY') || 'Sans titre';
-  const statusRaw = getField('STATUS') || 'NEEDS-ACTION';
-  const status = ['NEEDS-ACTION', 'IN-PROCESS', 'COMPLETED', 'CANCELLED'].includes(statusRaw)
-    ? (statusRaw as Task['status'])
-    : 'NEEDS-ACTION';
-
-  const priorityRaw = getField('PRIORITY');
-  const priority = priorityRaw ? parseInt(priorityRaw, 10) : undefined;
-
-  const percentRaw = getField('PERCENT-COMPLETE');
-  const percentComplete = percentRaw ? parseInt(percentRaw, 10) : undefined;
-
-  const description = getField('DESCRIPTION');
-  const due = getField('DUE');
-  const created = getField('CREATED');
-  const lastModified = getField('LAST-MODIFIED');
-
-  const categoriesRaw = getField('CATEGORIES');
-  const categories = categoriesRaw ? categoriesRaw.split(',').map((c) => c.trim()) : undefined;
-
-  return {
-    id: url.split('/').pop() || url,
-    url,
-    uid: uid || url,
-    summary,
-    description,
-    status,
-    priority,
-    percentComplete,
-    due,
-    created,
-    lastModified,
-    categories,
-    calendarUrl,
-  };
-}
-
-/**
  * Create a new task in a task list
  */
 export async function createTask(
@@ -252,27 +152,7 @@ export async function createTask(
     due?: string;
   }
 ): Promise<void> {
-  const uid = `${Date.now()}-${Math.random().toString(36).substring(2)}`;
-  const now = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-
-  const ical = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//NextcloudTasks//EN',
-    'BEGIN:VTODO',
-    `UID:${uid}`,
-    `CREATED:${now}`,
-    `LAST-MODIFIED:${now}`,
-    `SUMMARY:${task.summary}`,
-    task.description ? `DESCRIPTION:${task.description}` : null,
-    task.priority ? `PRIORITY:${task.priority}` : null,
-    task.due ? `DUE;VALUE=DATE:${task.due.replace(/-/g, '')}` : null,
-    'STATUS:NEEDS-ACTION',
-    'END:VTODO',
-    'END:VCALENDAR',
-  ]
-    .filter(Boolean)
-    .join('\r\n');
+  const { ical, uid } = buildVTodo(task);
 
   const taskUrl = `${listUrl.replace(/\/$/, '')}/${uid}.ics`;
 
@@ -307,32 +187,8 @@ export async function updateTaskStatus(
 
   if (!getResponse.ok) throw new Error(`Erreur récupération: ${getResponse.status}`);
 
-  let ical = await getResponse.text();
-  const now = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-
-  // Update STATUS
-  ical = ical.replace(/^STATUS:.*$/m, `STATUS:${completed ? 'COMPLETED' : 'NEEDS-ACTION'}`);
-
-  // Update PERCENT-COMPLETE
-  if (ical.match(/^PERCENT-COMPLETE:/m)) {
-    ical = ical.replace(/^PERCENT-COMPLETE:.*$/m, `PERCENT-COMPLETE:${completed ? 100 : 0}`);
-  } else {
-    ical = ical.replace(/^END:VTODO/m, `PERCENT-COMPLETE:${completed ? 100 : 0}\r\nEND:VTODO`);
-  }
-
-  // Add COMPLETED timestamp if needed
-  if (completed) {
-    if (ical.match(/^COMPLETED:/m)) {
-      ical = ical.replace(/^COMPLETED:.*$/m, `COMPLETED:${now}`);
-    } else {
-      ical = ical.replace(/^END:VTODO/m, `COMPLETED:${now}\r\nEND:VTODO`);
-    }
-  } else {
-    ical = ical.replace(/^COMPLETED:.*\r?\n/m, '');
-  }
-
-  // Update LAST-MODIFIED
-  ical = ical.replace(/^LAST-MODIFIED:.*$/m, `LAST-MODIFIED:${now}`);
+  const ical = await getResponse.text();
+  const updated = setCompleted(ical, completed);
 
   const putResponse = await fetch(task.url, {
     method: 'PUT',
@@ -340,7 +196,7 @@ export async function updateTaskStatus(
       Authorization: getBasicAuth(creds),
       'Content-Type': 'text/calendar; charset=utf-8',
     },
-    body: ical,
+    body: updated,
   });
 
   if (!putResponse.ok && putResponse.status !== 201 && putResponse.status !== 204) {
@@ -365,29 +221,6 @@ export async function deleteTask(
   if (!response.ok && response.status !== 204) {
     throw new Error(`Erreur suppression: ${response.status}`);
   }
-}
-
-/**
- * Get priority label and color
- */
-export function getPriorityInfo(priority?: number): { label: string; color: string } {
-  if (!priority || priority === 0) return { label: 'Aucune', color: '#3D5068' };
-  if (priority <= 3) return { label: 'Haute', color: '#EF4444' };
-  if (priority <= 6) return { label: 'Moyenne', color: '#F59E0B' };
-  return { label: 'Basse', color: '#22C55E' };
-}
-
-/**
- * Format a CalDAV date string to readable format
- */
-export function formatDueDate(dateStr?: string): string | undefined {
-  if (!dateStr) return undefined;
-  // DATE format: YYYYMMDD or YYYYMMDDTHHMMSSZ
-  const clean = dateStr.replace(/[TZ]/g, '').replace(/;.*$/, '');
-  const year = clean.substring(0, 4);
-  const month = clean.substring(4, 6);
-  const day = clean.substring(6, 8);
-  return `${day}/${month}/${year}`;
 }
 
 /**
@@ -423,7 +256,7 @@ export async function createTaskList(
   const response = await fetch(calUrl, {
     method: 'MKCALENDAR',
     headers: {
-      Authorization: 'Basic ' + btoa(`${creds.loginName}:${creds.appPassword}`),
+      Authorization: getBasicAuth(creds),
       'Content-Type': 'application/xml; charset=utf-8',
     },
     body,
@@ -455,7 +288,7 @@ export async function deleteTaskList(
   const response = await fetch(listUrl, {
     method: 'DELETE',
     headers: {
-      Authorization: 'Basic ' + btoa(`${creds.loginName}:${creds.appPassword}`),
+      Authorization: getBasicAuth(creds),
     },
   });
 
