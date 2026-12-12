@@ -21,6 +21,7 @@
       "adaptiveIcon": {
         "backgroundColor": "#0A0F1E"
       },
+      "softwareKeyboardLayoutMode": "resize",
       "package": "eu.gabardos.nexcloud.tasks",
       "permissions": [
         "INTERNET"
