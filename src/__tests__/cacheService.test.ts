@@ -159,7 +159,7 @@ describe('formatLastSync', () => {
   it('retourne une date formatée pour plus de 24h', () => {
     const ts = Date.now() - 2 * 24 * 3_600_000; // 2 jours
     const result = formatLastSync(ts);
-    // Doit contenir au moins l'année
-    expect(result).toMatch(/^\d{2} [-'0-9a-zÀ-ÿ]+, \d{2}:\d{2}$/);
+    // ex: "10 déc., 08:33" — l'abbréviation du mois peut finir par un point selon l'ICU
+    expect(result).toMatch(/^\d{2} [-'.0-9a-zÀ-ÿ]+, \d{2}:\d{2}$/);
   });
 });
