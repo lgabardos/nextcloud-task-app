@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -14,7 +14,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Task, updateTaskStatus, deleteTask, getPriorityInfo, formatDueDate } from '../../src/services/calDavService';
+import { Task, updateTaskStatus, deleteTask, renameTask, getPriorityInfo, formatDueDate } from '../../src/services/calDavService';
 import { useAppStore } from '../../src/store/appStore';
 import { Button } from '../../src/components/UI';
 import { Colors, Spacing, Radius } from '../../src/utils/theme';
@@ -40,6 +40,16 @@ export default function TaskDetailScreen() {
   const [toggling, setToggling] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  // Édition du titre
+  const [titleDraft, setTitleDraft] = useState(task ? task.summary : '');
+  const [renaming, setRenaming] = useState(false);
+  const [titleFocused, setTitleFocused] = useState(false);
+
+  // Resynchroniser le brouillon si la tâche change (ex: rechargement de la liste)
+  useEffect(() => {
+    if (task) setTitleDraft(task.summary);
+  }, [task && task.summary]);
+
   if (!task) {
     return (
       <SafeAreaView style={styles.safe}>
@@ -56,6 +66,28 @@ export default function TaskDetailScreen() {
   const isCompleted = task.status === 'COMPLETED';
   const priority = getPriorityInfo(task.priority);
   const due = formatDueDate(task.due);
+
+  const handleRename = async () => {
+    const newTitle = titleDraft.trim();
+    if (!credentials) return;
+    if (!newTitle) {
+      setTitleDraft(task.summary); // ne pas autoriser un titre vide
+      return;
+    }
+    if (newTitle === task.summary) return;
+
+    setRenaming(true);
+    updateTaskInStore(listId, { ...task, summary: newTitle });
+    try {
+      await renameTask(credentials, task, newTitle);
+    } catch (e: any) {
+      updateTaskInStore(listId, task); // rollback
+      setTitleDraft(task.summary);
+      Alert.alert('Erreur', e.message);
+    } finally {
+      setRenaming(false);
+    }
+  };
 
   const handleToggle = async () => {
     if (!credentials) return;
@@ -130,12 +162,27 @@ export default function TaskDetailScreen() {
             </Text>
           </TouchableOpacity>
 
-          {/* Title */}
+          {/* Title (éditable) */}
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>TITRE</Text>
-            <Text style={[styles.taskTitle, isCompleted && styles.taskTitleCompleted]}>
-              {task.summary}
-            </Text>
+            <TextInput
+              style={[styles.taskTitleInput, isCompleted && styles.taskTitleCompleted, titleFocused && styles.taskTitleFocused]}
+              value={titleDraft}
+              onChangeText={setTitleDraft}
+              onFocus={() => setTitleFocused(true)}
+              onBlur={() => {
+                setTitleFocused(false);
+                handleRename();
+              }}
+              onSubmitEditing={handleRename}
+              placeholder="Titre de la tâche"
+              placeholderTextColor={Colors.textMuted}
+              selectionColor={listColor}
+              returnKeyType="done"
+              editable={!renaming}
+              multiline
+            />
+            {renaming && <Text style={styles.renamingHint}>Enregistrement…</Text>}
           </View>
 
           {/* Description */}
@@ -326,6 +373,22 @@ const styles = StyleSheet.create({
   },
   taskTitle: { color: Colors.textPrimary, fontSize: 22, fontWeight: '800', lineHeight: 28 },
   taskTitleCompleted: { textDecorationLine: 'line-through', color: Colors.textSecondary },
+  taskTitleInput: {
+    color: Colors.textPrimary,
+    fontSize: 22,
+    fontWeight: '800',
+    lineHeight: 28,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    borderRadius: Radius.md,
+    padding: Spacing.sm,
+    margin: -Spacing.sm,
+  },
+  taskTitleFocused: {
+    backgroundColor: Colors.bgCard,
+    borderColor: Colors.border,
+  },
+  renamingHint: { color: Colors.textMuted, fontSize: 12, marginTop: 6 },
 
   descBox: {
     backgroundColor: Colors.bgCard,

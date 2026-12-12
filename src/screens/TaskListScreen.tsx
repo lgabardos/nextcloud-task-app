@@ -56,6 +56,7 @@ export default function TaskListScreen() {
   const [quickSummary, setQuickSummary] = useState('');
   const [quickAdding, setQuickAdding] = useState(false);
   const quickInputRef = useRef<TextInput>(null);
+  const flatListRef = useRef<FlatList>(null);
 
   const credentials = useAppStore((s) => s.credentials);
   const tasksByList = useAppStore((s) => s.tasksByList);
@@ -289,6 +290,11 @@ export default function TaskListScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar style="light" />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.keyboardAvoid}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+      >
 
       {/* Header */}
       <View style={styles.header}>
@@ -352,6 +358,7 @@ export default function TaskListScreen() {
 
       {/* Tasks */}
       <FlatList
+        ref={flatListRef}
         data={filteredTasks}
         keyExtractor={(item) => item.url}
         renderItem={renderTask}
@@ -397,6 +404,10 @@ export default function TaskListScreen() {
               returnKeyType="done"
               blurOnSubmit={false}
               editable={!quickAdding}
+              onFocus={() => {
+                // Faire défiler la liste vers le bas pour que le champ reste visible au-dessus du clavier
+                setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
+              }}
               onSubmitEditing={handleQuickAdd}
             />
 
@@ -427,6 +438,7 @@ export default function TaskListScreen() {
           </View>
         }
       />
+      </KeyboardAvoidingView>
 
       {/* Add task modal */}
       <Modal
@@ -523,6 +535,7 @@ function parseDueDate(dateStr: string): Date {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.bg },
+  keyboardAvoid: { flex: 1 },
 
   header: {
     flexDirection: 'row',
