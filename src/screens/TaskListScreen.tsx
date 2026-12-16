@@ -55,7 +55,7 @@ export default function TaskListScreen() {
   // Saisie rapide inline
   const [quickSummary, setQuickSummary] = useState('');
   const [quickAdding, setQuickAdding] = useState(false);
-  const quickInputRef = useRef<TextInput>(null);
+  const quickInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const credentials = useAppStore((s) => s.credentials);
   const tasksByList = useAppStore((s) => s.tasksByList);
@@ -385,7 +385,7 @@ export default function TaskListScreen() {
                   'Aucune tâche'}
               </Text>
             </View>
-          ) : null
+          ) : undefined
         }
       />
       <View style={styles.quickAddRow}>
@@ -712,7 +712,7 @@ const styles = StyleSheet.create({
 
   // Modal
   modalOverlay: { flex: 1, justifyContent: 'flex-end' },
-  modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.6)' },
+  modalBackdrop: { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)' },
   modalSheet: {
     backgroundColor: Colors.bgCard,
     borderTopLeftRadius: Radius.xl,
