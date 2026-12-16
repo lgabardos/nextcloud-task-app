@@ -6,10 +6,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "resizeMode": "contain",
-      "backgroundColor": "#0A0F1E"
-    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "eu.gabardos.nexcloud.tasks",
