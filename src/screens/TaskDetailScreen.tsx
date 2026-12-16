@@ -162,7 +162,7 @@ export default function TaskDetailScreen() {
             </Text>
           </TouchableOpacity>
 
-          {/* Title (éditable) */}
+          {/* Titre (éditable) */}
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>TITRE</Text>
             <TextInput
@@ -175,6 +175,11 @@ export default function TaskDetailScreen() {
                 handleRename();
               }}
               onSubmitEditing={handleRename}
+              onKeyPress={({ nativeEvent }) => {
+                if (nativeEvent.key === 'Enter') {
+                  handleRename();
+                }
+              }}
               placeholder="Titre de la tâche"
               placeholderTextColor={Colors.textMuted}
               selectionColor={listColor}
